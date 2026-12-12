@@ -187,7 +187,9 @@ public static class UltNoodleRuntimeExtensions
     }
     public static IEnumerable<UltEventBase> CollectCompiledEvts(this SerializedNode sn)
     {
-         return sn.DataInputs.SelectMany(di => di.AllCompEvts).Concat(sn.DataOutputs.SelectMany(@do => @do.AllCompEvts)).Where(e => e != null);
+         return sn.DataInputs.Where(di => di.AllCompEvts != null).SelectMany(di => di.AllCompEvts)
+             .Concat(sn.DataOutputs.Where(@do => @do.AllCompEvts != null).SelectMany(@do => @do.AllCompEvts))
+             .Where(e => e != null);
     }
     public static T StoreComp<T>(this Transform dataStore, string name = null) where T : Component
     {

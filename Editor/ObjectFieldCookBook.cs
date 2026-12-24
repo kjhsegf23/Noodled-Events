@@ -228,13 +228,8 @@ public class ObjectFieldCookBook : CookBook
         Dictionary<string, NodeDef> o = new();
 
         List<Type> relatives = new List<Type> { srcType };
-        Type cur = srcType;
-        while (cur != typeof(object))
-        {
-            cur = cur.BaseType;
+        for (Type cur = srcType.BaseType; cur != null; cur = cur.BaseType) // interfaces have no base
             relatives.Add(cur);
-        }
-        relatives.Add(cur);
 
         foreach (var t in relatives)
         {

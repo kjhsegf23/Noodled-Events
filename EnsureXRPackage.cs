@@ -29,10 +29,11 @@ namespace NoodledEvents
 
             // also fix up MathUtilities.cs
 
-            string[] existingMaths = AssetDatabase.FindAssets("MathUtilities t:MonoScript").Select(g => AssetDatabase.GUIDToAssetPath(g)).Where(p => !p.Contains("com.stresslevelzero.marrow.sdk.extended")).ToArray();
+            string[] existingMaths = AssetDatabase.FindAssets("MathUtilities t:MonoScript").Select(g => AssetDatabase.GUIDToAssetPath(g)).Where(p => p.StartsWith("Assets/") && Path.GetFileName(p) == "MathUtilities.cs" // only ever overwrite SLZ's own file
+                    && File.ReadAllText(p).Contains("namespace SLZ.Bonelab.VoidLogic")).ToArray();
             if (existingMaths.Length > 0)
             {
-                string existingMathPath = Application.dataPath + existingMaths[0].Substring(6);
+                string existingMathPath = existingMaths[0];
                 if (File.ReadAllText(existingMathPath) != fixedMathCS)
                     File.WriteAllText(existingMathPath, fixedMathCS);
             }

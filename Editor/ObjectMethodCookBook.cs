@@ -22,7 +22,7 @@ public class ObjectMethodCookBook : CookBook
 {
     public static NodeDef TransformFindDef;
     
-    public static ObjectMethodCookBook Instance => _i ??= UltNoodleEditor.AllBooks.FirstOrDefault(b => b.GetType() == typeof(ObjectMethodCookBook)) as ObjectMethodCookBook;
+    public static ObjectMethodCookBook Instance => _i ??= UltNoodleEditor.AllBooks?.FirstOrDefault(b => b.GetType() == typeof(ObjectMethodCookBook)) as ObjectMethodCookBook;
     private static ObjectMethodCookBook _i;
 
     private ConcurrentDictionary<string, NodeDef> MyDefs = new();
@@ -729,6 +729,7 @@ public class ObjectMethodCookBook : CookBook
 
     public override void VerifyNodeUI(UltNoodleNodeView ui)
     {
+        if (ui?.Node == null) return; // connections can change before a view exists
         try
         {
             var style = ui.Q("node-border").style;
@@ -770,6 +771,7 @@ public class ObjectMethodCookBook : CookBook
         try
         {
             MethodBase meth = JsonUtility.FromJson<SerializedMethod>(ui.Node.BookTag).Method;
+            if (meth == null) return; // method no longer exists (already logged)
             bool mustBeReflection = !typeof(UnityEngine.Object).IsAssignableFrom(meth.DeclaringType)
                              || meth.IsConstructedGenericMethod // like GameObject.GetComponent<T>();
                              || meth.GetParameters().Any(p => p.IsOut || p.ParameterType.IsByRef); // like Physics.Raycast(..., out HitInfo hits);

@@ -163,7 +163,7 @@ namespace NoodledEvents.Assets.Noodled_Events
                             var t = new Toggle("");
                             vfr.Add(t);
                             t.value = SData.DefaultBoolValue;
-                            t.RegisterValueChangedCallback((e) => { SData.DefaultBoolValue = e.newValue; AutoEnforce(); });
+                            t.RegisterValueChangedCallback((e) => { SData.DefaultBoolValue = e.newValue; EditorUtility.SetDirty(myMan); PrefabUtility.RecordPrefabInstancePropertyModifications(myMan); AutoEnforce(); });
                             break;
                         }
                     case UltEvents.PersistentArgumentType.String:
@@ -171,7 +171,7 @@ namespace NoodledEvents.Assets.Noodled_Events
                             var t = new TextField("");
                             vfr.Add(t);
                             t.value = SData.DefaultStringValue;
-                            t.RegisterValueChangedCallback((e) => {SData.DefaultStringValue = e.newValue; AutoEnforce(); });
+                            t.RegisterValueChangedCallback((e) => {SData.DefaultStringValue = e.newValue; EditorUtility.SetDirty(myMan); PrefabUtility.RecordPrefabInstancePropertyModifications(myMan); AutoEnforce(); });
                             break;
                         }
                     case UltEvents.PersistentArgumentType.Int:
@@ -179,7 +179,7 @@ namespace NoodledEvents.Assets.Noodled_Events
                             var t = new IntegerField("");
                             vfr.Add(t);
                             t.value = SData.DefaultIntValue;
-                            t.RegisterValueChangedCallback((e) => {SData.DefaultIntValue = e.newValue; AutoEnforce(); });
+                            t.RegisterValueChangedCallback((e) => {SData.DefaultIntValue = e.newValue; EditorUtility.SetDirty(myMan); PrefabUtility.RecordPrefabInstancePropertyModifications(myMan); AutoEnforce(); });
                             break;
                         }
                     case UltEvents.PersistentArgumentType.Float:
@@ -187,7 +187,7 @@ namespace NoodledEvents.Assets.Noodled_Events
                             var t = new FloatField("");
                             vfr.Add(t);
                             t.value = SData.DefaultFloatValue;
-                            t.RegisterValueChangedCallback((e) => {SData.DefaultFloatValue = e.newValue; AutoEnforce(); });
+                            t.RegisterValueChangedCallback((e) => {SData.DefaultFloatValue = e.newValue; EditorUtility.SetDirty(myMan); PrefabUtility.RecordPrefabInstancePropertyModifications(myMan); AutoEnforce(); });
                             break;
                         }
                     case UltEvents.PersistentArgumentType.Object:
@@ -196,7 +196,7 @@ namespace NoodledEvents.Assets.Noodled_Events
                             t.objectType = typeof(UnityEngine.Object);
                             vfr.Add(t);
                             t.value = SData.DefaultObject;
-                            t.RegisterValueChangedCallback((e) => {SData.DefaultObject = e.newValue; AutoEnforce(); });
+                            t.RegisterValueChangedCallback((e) => {SData.DefaultObject = e.newValue; EditorUtility.SetDirty(myMan); PrefabUtility.RecordPrefabInstancePropertyModifications(myMan); AutoEnforce(); });
                             break;
                         }
                     default:

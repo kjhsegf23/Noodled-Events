@@ -20,7 +20,11 @@ namespace NoodledEvents
         static EnsureXRPackage()
         {
             // Soft Dependancies
-            Client.AddAndRemove(new string[] { "https://github.com/holadivinus/BLXRComp.git", "https://github.com/holadivinus/MarrowBuildHook.git" }, null);
+            if (!SessionState.GetBool("NoodledDepsChecked", false))
+            {
+                SessionState.SetBool("NoodledDepsChecked", true);
+                Client.AddAndRemove(new string[] { "https://github.com/holadivinus/BLXRComp.git", "https://github.com/holadivinus/MarrowBuildHook.git" }, null);
+            }
 
 
             // also fix up MathUtilities.cs

@@ -76,21 +76,36 @@ public class UltNoodleEditor : EditorWindow
         StyleSheet styleSheet = AssetDatabase.LoadAssetAtPath<StyleSheet>($"{EditorFolder}/Styles/UltNoodleEditor.uss");
         root.styleSheets.Add(styleSheet);
 
-        EditorApplication.update += OnUpdate;
         void contextChanged(bool resetViews = true)
         {
             if (resetViews)
                 ResetViews();
             OnFocus();
         }
-        EditorSceneManager.sceneOpened += (_, _) => contextChanged();
-        PrefabStage.prefabStageOpened += (_) => contextChanged();
-        PrefabStage.prefabStageClosing += (_) => contextChanged(); // described as "Prefab stage is about to be opened" in docs but functions as "Prefab stage is closed"
-        Selection.selectionChanged += () => contextChanged(EditorPrefs.GetBool("SelectedBowlsOnly", true));
+        Unsubscribe();
+        EditorSceneManager.SceneOpenedCallback onScene = (_, _) => contextChanged();
+        Action<PrefabStage> onStage = (_) => contextChanged();
+        Action onSelection = () => contextChanged(EditorPrefs.GetBool("SelectedBowlsOnly", true));
+        // closing on play mode change stops the search window from throwing forever
+        Action<PlayModeStateChange> onPlayMode = (_) => { contextChanged(); Close(); };
 
-        // Fixes issue where having the editor open when going in then out of play mode causes the search window to infinitely throw exceptions
-        EditorApplication.playModeStateChanged += (_) => contextChanged();
-        EditorApplication.playModeStateChanged += (_) => Editor.Close();
+        EditorSceneManager.sceneOpened += onScene;
+        PrefabStage.prefabStageOpened += onStage;
+        PrefabStage.prefabStageClosing += onStage; // docs say "about to be opened", behaves as "closed"
+        Selection.selectionChanged += onSelection;
+        EditorApplication.playModeStateChanged += onPlayMode;
+
+        _unsubscribe = () =>
+        {
+            EditorSceneManager.sceneOpened -= onScene;
+            PrefabStage.prefabStageOpened -= onStage;
+            PrefabStage.prefabStageClosing -= onStage;
+            Selection.selectionChanged -= onSelection;
+            EditorApplication.playModeStateChanged -= onPlayMode;
+            EditorApplication.update -= OnUpdate;
+        };
+
+        EditorApplication.update += OnUpdate;
 
         treeView = root.Q<UltNoodleTreeView>();
         inspectorView = root.Q<UltNoodleInspectorView>();
@@ -157,6 +172,10 @@ public class UltNoodleEditor : EditorWindow
                 if (node.CurrentUI != null)
                     node.Book?.VerifyNodeUI(node.CurrentUI);
         }, (_) => EditorPrefs.GetBool("InlineUltswaps") ? DropdownMenuAction.Status.Checked : DropdownMenuAction.Status.Normal);
+
+        compilationMenu.menu.AppendAction("Compile On Focus Loss",
+            (_) => EditorPrefs.SetBool("NoodleCompileOnFocusLoss", !EditorPrefs.GetBool("NoodleCompileOnFocusLoss", true)),
+            (_) => EditorPrefs.GetBool("NoodleCompileOnFocusLoss", true) ? DropdownMenuAction.Status.Checked : DropdownMenuAction.Status.Normal);
 
         helpMenu.menu.AppendAction("GitHub", (a) => Application.OpenURL("https://github.com/holadivinus/Noodled-Events"), (a) => DropdownMenuAction.Status.Normal);
 
@@ -681,6 +700,8 @@ public class UltNoodleEditor : EditorWindow
         // TODO: this doesn't handle focus going from search -> editor/outside noodle editor, not sure how important that would be
         if (UltNoodleSearchWindow.IsSearchOpen)
             return; // we don't need to compile if we're just switching to search
+        if (!EditorPrefs.GetBool("NoodleCompileOnFocusLoss", true))
+            return;
 
         foreach (var bowl in Bowls.ToArray())
         {
@@ -768,9 +789,13 @@ public class UltNoodleEditor : EditorWindow
 
     public static ConcurrentQueue<Action> MainThread = new();
 
-    private void OnDestroy()
+    private Action _unsubscribe;
+    private void Unsubscribe()
     {
-        EditorApplication.update -= OnUpdate;
+        _unsubscribe?.Invoke();
+        _unsubscribe = null;
     }
+
+    private void OnDisable() => Unsubscribe();
 }
 #endif

@@ -11,7 +11,7 @@ namespace NoodledEvents
         public SerializedType(Type type) => Type = type;
         public Type Type 
         {
-            get => t ??= _assemblyTypeName[0] != '#' ? Type.GetType(_assemblyTypeName, true, true) : null;
+            get => t ??= !string.IsNullOrEmpty(_assemblyTypeName) && _assemblyTypeName[0] != '#' ? Type.GetType(_assemblyTypeName, true, true) : null;
             set
             {
                 t = value;

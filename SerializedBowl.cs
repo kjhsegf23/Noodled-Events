@@ -147,9 +147,9 @@ namespace NoodledEvents
             }
             catch (Exception e) 
             {
-                Debug.LogError($"[NoodledEvents]: Failed to compile node {ErroredNode.Name} in bowl {this.name}!");
+                Debug.LogError($"[NoodledEvents]: Failed to compile node {ErroredNode?.Name} in bowl {this.name}!");
                 Debug.LogException(e);
-                if (ErroredNode.CurrentUI != null)
+                if (ErroredNode?.CurrentUI != null)
                     ErroredNode.CurrentUI.mainContainer.style.backgroundColor = Color.red;
             }
             ErroredNode = null;

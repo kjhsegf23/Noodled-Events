@@ -50,7 +50,8 @@ public class UltNoodleTreeView : GraphView
         StyleSheet styleSheet = AssetDatabase.LoadAssetAtPath<StyleSheet>($"{UltNoodleEditor.EditorFolder}/Styles/UltNoodleEditor.uss");
         styleSheets.Add(styleSheet);
 
-        Undo.undoRedoPerformed += OnUndoRedo;
+        RegisterCallback<AttachToPanelEvent>(_ => { Undo.undoRedoPerformed -= OnUndoRedo; Undo.undoRedoPerformed += OnUndoRedo; });
+        RegisterCallback<DetachFromPanelEvent>(_ => Undo.undoRedoPerformed -= OnUndoRedo);
         serializeGraphElements = SerializeGraphElementsImpl;
         unserializeAndPaste = UnserializeAndPasteImpl;
         canPasteSerializedData = CanPasteSerializedDataImpl;

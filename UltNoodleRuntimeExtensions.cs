@@ -487,7 +487,7 @@ public static class UltNoodleRuntimeExtensions
     {
         var pc = list.AddPCallInt(typeof(Reflectors), nameof(Reflectors.GetField), typeof(Type), typeof(string));
         list[pc].PersistentArguments[0].ToRetVal(declarer, typeof(Type));
-        list[pc].PersistentArguments[1].ToRetVal(declarer, typeof(string));
+        list[pc].PersistentArguments[1].FSetType(PersistentArgumentType.String).FSetString(fieldName);
         return list.Count - 1;
     }
     public static int AddArraySet(this List<PersistentCall> list, int array, object obj, int idx, UltEventBase evt = null, Transform dataroot = null)

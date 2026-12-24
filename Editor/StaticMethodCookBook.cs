@@ -242,7 +242,7 @@ public class StaticMethodCookBook : CookBook
 
     public override void VerifyNodeUI(UltNoodleNodeView nodeUI)
     {
-        base.VerifyNodeUI(nodeUI);
+        if (nodeUI?.Node == null) return;
 
         var style = nodeUI.Q("node-border").style;
         void SetColor(Color c)
@@ -255,6 +255,7 @@ public class StaticMethodCookBook : CookBook
         try
         {
             SerializedMethod meth = JsonUtility.FromJson<SerializedMethod>(nodeUI.Node.BookTag);
+            if (meth.Method == null) return;
             if (!meth.Method.ContainsGenericParameters && !meth.Method.DeclaringType.ContainsGenericParameters)
             if (meth.Method.DeclaringType?.Namespace?.StartsWith("System") ?? false)
             {

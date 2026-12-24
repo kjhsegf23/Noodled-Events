@@ -350,7 +350,7 @@ public class CommonsCookBook : CookBook
             }
             else
             {
-                string varName = $"SCENE_{setPin.Type.Type.GetFriendlyName()}_var_" + nameChoice;
+                string varName = SceneVarName(node, setPin.Type, nameChoice);
                 varStore = node.Bowl.LastGenerated.transform.Find(varName + "/templateVar")?.gameObject.GetComponent(storagerData.holdT);
                 varStore ??= node.Bowl.LastGenerated.transform.StoreTransform(varName).StoreComp(storagerData.holdT, "templateVar");
             }
@@ -390,15 +390,16 @@ public class CommonsCookBook : CookBook
                     if (resetComp == null) resetComp = node.Bowl.LastGenerated.AddComponent<LifeCycleEvents>();
                     var resetPcall = new PersistentCall(storagerData.methods.set, varStore);
                     resetPcall.PersistentArguments[0].Value = defaultValue;
-                    resetComp.EnableEvent.PersistentCallsList.Add(resetPcall);
+                    resetComp.EnableEvent.EnsurePCallList().Add(resetPcall);
                 }
             }
             else
             {
-                string varName = $"SCENE_{node.DataOutputs[0].Type.Type.GetFriendlyName()}_var_" + nameChoice;
+                string varName = SceneVarName(node, node.DataOutputs[0].Type, nameChoice);
                 varStore = node.Bowl.LastGenerated.transform.Find(varName + "/templateVar")?.gameObject.GetComponent(storagerData.holdT);
                 varStore ??= node.Bowl.LastGenerated.transform.StoreTransform(varName).StoreComp(storagerData.holdT, "templateVar");
-                storagerData.methods.set.Invoke(varStore, new object[] { defaultValue });
+                if (defaultValue != null)
+                    storagerData.methods.set.Invoke(varStore, new object[] { defaultValue });
                 int ensureCall = evt.PersistentCallsList.AddPCallInt(typeof(GameObject), "SetActive", varStore.transform.parent.gameObject, typeof(bool));
                 evt.PersistentCallsList[ensureCall].PersistentArguments[0].Bool = true;
             }
@@ -433,7 +434,9 @@ public class CommonsCookBook : CookBook
             case "get_RightHand":
                 {
                     int getPathCall = evt.PersistentCallsList.AddPCallInt(typeof(ObjectPathExtensions), "ObjectPath", typeof(Component));
+                    var getPathCallRef = evt.PersistentCallsList[getPathCall];
                     node.DataInputs[0].QuickCompile(evt, getPathCall, 0, dataRoot);
+                    getPathCall = evt.PersistentCallsList.IndexOf(getPathCallRef); // a getter may have been inserted before it
                     int strFormCall = evt.PersistentCallsList.AddPCallInt(typeof(string), "Format", typeof(string), typeof(object));
                     evt.PersistentCallsList[strFormCall].PersistentArguments[0].String = "/{0}/PhysicsRig/Hand (right)";
                     evt.PersistentCallsList[strFormCall].PersistentArguments[1].ToRetVal(getPathCall, typeof(object));
@@ -450,7 +453,9 @@ public class CommonsCookBook : CookBook
             case "get_LeftHand":
                 {
                     int getPathCall = evt.PersistentCallsList.AddPCallInt(typeof(ObjectPathExtensions), "ObjectPath", typeof(Component));
+                    var getPathCallRef = evt.PersistentCallsList[getPathCall];
                     node.DataInputs[0].QuickCompile(evt, getPathCall, 0, dataRoot);
+                    getPathCall = evt.PersistentCallsList.IndexOf(getPathCallRef); // a getter may have been inserted before it
                     int strFormCall = evt.PersistentCallsList.AddPCallInt(typeof(string), "Format", typeof(string), typeof(object));
                     evt.PersistentCallsList[strFormCall].PersistentArguments[0].String = "/{0}/PhysicsRig/Hand (left)";
                     evt.PersistentCallsList[strFormCall].PersistentArguments[1].ToRetVal(getPathCall, typeof(object));
@@ -467,7 +472,9 @@ public class CommonsCookBook : CookBook
             case "get_inventory":
                 {
                     int gobj = evt.PersistentCallsList.AddPCallInt(typeof(Accessors), "GetGameObject", typeof(Component));
+                    var gobjRef = evt.PersistentCallsList[gobj];
                     node.DataInputs[0].QuickCompile(evt, gobj, 0, dataRoot);
+                    gobj = evt.PersistentCallsList.IndexOf(gobjRef); // a getter may have been inserted before it
                     int getGripType = evt.PersistentCallsList.FindOrAddGetTyper<InventorySlotReceiver>();
                     int getGripMethod = evt.PersistentCallsList.FindOrAddGetMethodInfo(typeof(GameObject).GetMethod("GetComponentsInChildren", UltEventUtils.AnyAccessBindings, null, new Type[] { typeof(Type), typeof(bool) }, null));
                     int getCompsCall = evt.PersistentCallsList.AddRunDbgMethod2(getGripMethod, gobj, false, evt, dataRoot, new object[] { getGripType, new PersistentArgument().FSetType(PersistentArgumentType.Bool).FSetInt(1) });
@@ -479,7 +486,9 @@ public class CommonsCookBook : CookBook
             case "get_grips":
                 {
                     int gobj = evt.PersistentCallsList.AddPCallInt(typeof(Accessors), "GetGameObject", typeof(Component));
+                    var gobjRef = evt.PersistentCallsList[gobj];
                     node.DataInputs[0].QuickCompile(evt, gobj, 0, dataRoot);
+                    gobj = evt.PersistentCallsList.IndexOf(gobjRef); // a getter may have been inserted before it
                     int getGripType = evt.PersistentCallsList.FindOrAddGetTyper<Grip>();
                     int getGripMethod = evt.PersistentCallsList.FindOrAddGetMethodInfo(typeof(GameObject).GetMethod("GetComponentsInChildren", UltEventUtils.AnyAccessBindings, null, new Type[] { typeof(Type), typeof(bool) }, null));
                     int getCompsCall = evt.PersistentCallsList.AddRunDbgMethod2(getGripMethod, gobj, false, evt,dataRoot, new object[] { getGripType, new PersistentArgument().FSetType(PersistentArgumentType.Bool).FSetInt(1) });
@@ -491,8 +500,10 @@ public class CommonsCookBook : CookBook
             case "get_health":
                 {
                     int getCompCall = evt.PersistentCallsList.AddPCallInt(typeof(Accessors), "GetComponent", node.Bowl.transform, typeof(UnityEngine.Object), typeof(string));
+                    var getCompRef = evt.PersistentCallsList[getCompCall];
                     node.DataInputs[0].QuickCompile(evt, getCompCall, 0, dataRoot);
-                    evt.PersistentCallsList[getCompCall].PersistentArguments[1].String = "Player_Health";
+                    getCompCall = evt.PersistentCallsList.IndexOf(getCompRef); // a getter may have been inserted before it
+                    getCompRef.PersistentArguments[1].String = "Player_Health";
                     node.DataOutputs[0].CompEvt = evt;
                     node.DataOutputs[0].CompCall = evt.PersistentCallsList[getCompCall];
                 }
@@ -501,7 +512,9 @@ public class CommonsCookBook : CookBook
             case "get_controller_rig":
                 {
                     int getPathCall = evt.PersistentCallsList.AddPCallInt(typeof(ObjectPathExtensions), "ObjectPath", typeof(Component));
+                    var getPathCallRef = evt.PersistentCallsList[getPathCall];
                     node.DataInputs[0].QuickCompile(evt, getPathCall, 0, dataRoot);
+                    getPathCall = evt.PersistentCallsList.IndexOf(getPathCallRef); // a getter may have been inserted before it
                     int strFormCall = evt.PersistentCallsList.AddPCallInt(typeof(string), "Format", typeof(string), typeof(object));
                     evt.PersistentCallsList[strFormCall].PersistentArguments[0].String = "/{0}/VRControllerRig";
                     evt.PersistentCallsList[strFormCall].PersistentArguments[1].ToRetVal(getPathCall, typeof(object));
@@ -821,7 +834,6 @@ public class CommonsCookBook : CookBook
                 }
                 return;
             case "set_float_var": // old name support
-            case "set_bowl_float_var":
                 {
                     // CONST ONLY
                     if (node.DataInputs[0].Source != null) node.DataInputs[0].Connect(null);
@@ -847,7 +859,6 @@ public class CommonsCookBook : CookBook
                     return;
                 }
             case "get_float_var": // old name support
-            case "get_bowl_float_var":
                 {
                     // CONST ONLY
                     if (node.DataInputs[0].Source != null) node.DataInputs[0].Connect(null);
@@ -898,7 +909,7 @@ public class CommonsCookBook : CookBook
                     int levelState = evt.PersistentCallsList.AddRunMethod(getLevelState, progression);
                     int savedDict = evt.PersistentCallsList.AddRunMethod(typeof(Dictionary<string, Dictionary<string, object>>).GetMethod("get_Item", (BindingFlags)60), levelState, new PersistentArgument(typeof(string)) { String = "G114" });
                     // we now have the data dict
-                    int run = evt.PersistentCallsList.AddRunMethod(typeof(Dictionary<string, object>).GetMethod("ContainsKey", (BindingFlags)60), savedDict, node.DataInputs[0]);
+                    int run = evt.PersistentCallsList.AddRunDbgMethod2(evt.PersistentCallsList.FindOrAddGetMethodInfo(typeof(Dictionary<string, object>).GetMethod("ContainsKey", (BindingFlags)60)), savedDict, false, evt, dataRoot, new object[] { node.DataInputs[0] });
                     node.DataOutputs[0].CompEvt = evt;
                     node.DataOutputs[0].CompCall = evt.PersistentCallsList[run];
                 }
@@ -919,7 +930,7 @@ public class CommonsCookBook : CookBook
                     // we now have the data dict
 
 
-                    evt.PersistentCallsList.AddRunMethod(typeof(Dictionary<string, object>).GetMethod("set_Item"), savedDict, node.DataInputs[0], node.DataInputs[1]);
+                    RunWired(evt, dataRoot, "set_Item", savedDict, node.DataInputs[0], node.DataInputs[1]);
 
 
                     int saveFlag = evt.PersistentCallsList.FindOrAddGetTyper("SLZ.Marrow.SaveData.SaveFlags, SLZ.Marrow");
@@ -953,11 +964,12 @@ public class CommonsCookBook : CookBook
 
                     if (node.DataInputs.Length == 2)
                     {
-                        int has = evt.PersistentCallsList.AddRunMethod(typeof(Dictionary<string, object>).GetMethod("ContainsKey"), savedDict, node.DataInputs[0]);
+                        int has = RunWired(evt, dataRoot, "ContainsKey", savedDict, node.DataInputs[0]);
                         var flip = evt.PersistentCallsList.AddPCall(typeof(object), "Equals", typeof(object), typeof(object));
                         flip.PersistentArguments[0].ToRetVal(has, typeof(object));
                         flip.PersistentArguments[1].FSetType(PersistentArgumentType.Bool);
 
+                        var savedDictCall = evt.PersistentCallsList[savedDict];
                         var ensurementEvt = dataRoot.StoreComp<UltEventHolder>("saved_var_init");
                         var dictStore = ensurementEvt.gameObject.AddComponent<SystemObjectHolder>();
                         evt.PersistentCallsList.AddPCall(typeof(SystemObjectHolder), "set_HeldValue", dictStore, typeof(object)).PersistentArguments[0].ToRetVal(savedDict, typeof(object));
@@ -966,11 +978,12 @@ public class CommonsCookBook : CookBook
                         {
                             var ensurEvt = ensurementEvt.Event.PersistentCallsList;
                             var getDictStor = ensurEvt.AddPCall(typeof(SystemObjectHolder), "get_HeldValue", dictStore);
-                            int initter = ensurEvt.AddRunMethod(typeof(Dictionary<string, object>).GetMethod("set_Item"), ensurEvt.IndexOf(getDictStor), node.DataInputs[0], node.DataInputs[1]);
+                            RunWired(ensurementEvt.Event, ensurementEvt.transform, "set_Item", ensurEvt.IndexOf(getDictStor), node.DataInputs[0], node.DataInputs[1]);
                         }
+                        savedDict = evt.PersistentCallsList.IndexOf(savedDictCall);
                     }
 
-                    int getter = evt.PersistentCallsList.AddRunMethod(typeof(Dictionary<string, object>).GetMethod("get_Item"), savedDict, node.DataInputs[0]);
+                    int getter = RunWired(evt, dataRoot, "get_Item", savedDict, node.DataInputs[0]);
 
                     evt.PersistentCallsList.AddDebugLog(getter);
 
@@ -1030,10 +1043,20 @@ public class CommonsCookBook : CookBook
         }
     }
 
+    private static int RunWired(UltEventBase target, Transform dataRoot, string method, int dict, params object[] args)
+    {
+        var list = target.PersistentCallsList;
+        int m = list.FindOrAddGetMethodInfo(typeof(Dictionary<string, object>).GetMethod(method));
+        return list.AddRunDbgMethod2(m, dict, false, target, dataRoot, args);
+    }
+
     public override void PostCompile(SerializedBowl bowl)
     {
         handleSceneVars(bowl);
     }
+    private static bool IsGlobal(SerializedNode n) => n.DataInputs.Any(di => di.Name == "Global" && di.DefaultBoolValue);
+    private static string SceneVarName(SerializedNode n, Type t, string name)
+        => $"{(IsGlobal(n) ? "GLOBAL" : "SCENE")}_{t.GetFriendlyName()}_var_{name}";
     private void handleSceneVars(SerializedBowl bowl)
     {
         var sceneNodes = bowl.EntryNode.GetDescendants().Where(d => d.Book == this && (d.Name.StartsWith("vars.set_scene_") || d.Name.StartsWith("vars.get_scene_") || d.Name.StartsWith("vars.get_or_init_scene_"))).Distinct();
@@ -1067,11 +1090,12 @@ public class CommonsCookBook : CookBook
             // and get get/set data
             (Type holderT, (MethodInfo get, MethodInfo set) methods) storData = CookBook.PendingConnection.CompStoragers[t];
 
-            bool isGlobal = n.DataInputs.Any(di => di.Name == "Global" && di.DefaultBoolValue);
+            bool isGlobal = IsGlobal(n);
             string varName = n.DataInputs[0].DefaultStringValue;
-            string varGobjName = $"{(isGlobal ? "GLOBAL" : "SCENE")}_{t.GetFriendlyName()}_var_" + varName;
+            string varGobjName = SceneVarName(n, t, varName);
 
             Component tempStore = bowl.LastGenerated.transform.Find(varGobjName + "/templateVar")?.GetComponent(storData.holderT);
+            if (tempStore == null) continue; // node was never reached during compile
             if (tempStore.transform.parent.childCount > 1) continue; // already setup!
             tempStore.gameObject.SetActive(true);
 
@@ -1213,14 +1237,14 @@ public class CommonsCookBook : CookBook
 
     public override void VerifyNodeUI(UltNoodleNodeView nodeUI)
     {
-        if (nodeUI == null) return;
+        if (nodeUI?.Node == null) return;
         try
         {
             if (nodeUI?.Node?.Name?.StartsWith("vars.") ?? false)
                 foreach (var di in nodeUI.DataInputs)
                 {
                     if (di == null) continue;
-                    if (di.name == "name" || di.name == "default/init value")
+                    if (di.portName == "name" || di.portName == "default/init value")
                         di.SetEnabled(false);
                 }
             if (nodeUI?.Node?.BookTag == "get_rig_rigidbody")

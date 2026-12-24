@@ -198,6 +198,8 @@ public class UltNoodleSearchWindow : EditorWindow
         SearchTypes(25);
     }
 
+    private void OnDestroy() => _curSearchProcess++; // stop a running search
+
     public void OnLostFocus()
     {
         // attempt to force clear any hints that may be visible
@@ -243,8 +245,8 @@ public class UltNoodleSearchWindow : EditorWindow
         if (pinIn)
             FilteredNodeDefs.Sort((a, b) =>
             {
-                bool aIsInstance = a.CookBook == ObjectMethodCookBook.Instance && a.Inputs[1].Type == t;
-                bool bIsInstance = b.CookBook == ObjectMethodCookBook.Instance && b.Inputs[1].Type == t;
+                bool aIsInstance = a.CookBook == ObjectMethodCookBook.Instance && a.Inputs.Length > 1 && a.Inputs[1].Type == t;
+                bool bIsInstance = b.CookBook == ObjectMethodCookBook.Instance && b.Inputs.Length > 1 && b.Inputs[1].Type == t;
                 if (aIsInstance && bIsInstance) return 0;
                 if (aIsInstance) return -1;
                 if (bIsInstance) return 1;
@@ -285,7 +287,7 @@ public class UltNoodleSearchWindow : EditorWindow
         // To be replaced with some better comparison algorithm.
         bool CompareString(string stringOne, string stringTwo)
         {
-            return stringOne.Contains(stringTwo, StringComparison.CurrentCultureIgnoreCase);
+            return stringOne.Contains(stringTwo, StringComparison.OrdinalIgnoreCase);
         }
 
         void EndSearch()
@@ -310,18 +312,15 @@ public class UltNoodleSearchWindow : EditorWindow
             bool skipType = FilteredNodeDefs != UltNoodleEditor.AllNodeDefs;
 
             // Collect first x that match
-            int i = 0;
+            var budget = System.Diagnostics.Stopwatch.StartNew();
             int n = 0;
             for (; j < FilteredNodeDefs.Count; j++)
             {
                 CookBook.NodeDef nd = FilteredNodeDefs[j];
                 if (nd == null) { n++; continue; }
 
-                i++;
-                _searchText.text = "(" + Mathf.RoundToInt(Mathf.Clamp(j * 100 / (float)FilteredNodeDefs.Count, 0, 100)) + "%)";
-
-                if (i > 1000)
-                    break; // next loop pls
+                if ((j & 255) == 0 && budget.ElapsedMilliseconds > 8)
+                    break; // resume next editor tick
 
                 if (dispNum <= 0)
                 { 
@@ -330,14 +329,12 @@ public class UltNoodleSearchWindow : EditorWindow
                     return;
                 }
 
-                bool a = BookFilters.ContainsKey(nd.CookBook.GetType());
-                bool b = !BookFilters[nd.CookBook.GetType()];
-                if (a && b) continue; 
+                if (BookFilters.TryGetValue(nd.CookBook.GetType(), out bool on) && !on) continue;
 
                 if (!skipType)
                 {
                     // Primary filter, either strict startswith or loose compare
-                    if (nd.Name.StartsWith(targetSearch, StringComparison.CurrentCultureIgnoreCase))
+                    if (nd.Name.StartsWith(targetSearch, StringComparison.OrdinalIgnoreCase))
                     {
                         // Secondary filter, second part compare check
                         if ((splitResults != null) && !CompareString(nd.Name, splitResults[1]))
@@ -360,7 +357,9 @@ public class UltNoodleSearchWindow : EditorWindow
             }
             if (n != 0) Debug.Log("hit " + n + " null nodedefs");
 
-            if (j >= FilteredNodeDefs.Count - 1)
+            _searchText.text = "(" + (FilteredNodeDefs.Count == 0 ? 100 : j * 100L / FilteredNodeDefs.Count) + "%)";
+
+            if (j >= FilteredNodeDefs.Count)
             {
                 EndSearch();
             }

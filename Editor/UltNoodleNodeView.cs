@@ -298,7 +298,7 @@ public class UltNoodleNodeView : Node
         var bowl = UltNoodleEditor.Editor.CurrentBowl;
         foreach (var type in Node.DataInputs.Select(i => i.Type.Type).Distinct())
         {
-            var applicables = bowl.VarManVars.Where(var => var.Type.Type.IsAssignableFrom(type)).ToList();
+            var applicables = bowl.VarManVars.Where(var => var.Type?.Type != null && var.Type.Type.IsAssignableFrom(type)).ToList();
             applicables.Insert(0, new NoodleDataInput() { Name = "none" });
             _varManVarOptions[type] = applicables;
         }

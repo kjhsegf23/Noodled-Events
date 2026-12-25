@@ -738,6 +738,7 @@ public class ObjectMethodCookBook : CookBook
             if (ui.Node.BookTag.StartsWith("{"))
             {
                 var meth = JsonUtility.FromJson<SerializedMethod>(ui.Node.BookTag);
+                if (meth.Method == null) return; // also upgrades old-format BookTags, filling DeclaringType
 
                 if (meth.DeclaringType._assemblyTypeName.StartsWith("System"))
                     SetColor(Color.blue * .5f);

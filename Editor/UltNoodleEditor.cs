@@ -391,12 +391,15 @@ public class UltNoodleEditor : EditorWindow
 
         void onReady()
         {
-            treeView.PopulateView(bowl);
-            inspectorView.UpdateSelection(null);
+            if (this == null || !_created) return;
+            if (bowl == null || !Bowls.Contains(bowl) || bowl.SerializedData == null) return;
+
+            treeView?.PopulateView(bowl);
+            inspectorView?.UpdateSelection(null);
             OnBowlsChanged?.Invoke();
         }
 
-        if (!_created || treeView == null)
+        if (!_created || treeView == null || inspectorView == null)
             EditorApplication.delayCall += onReady;
         else
             onReady();
@@ -705,7 +708,7 @@ public class UltNoodleEditor : EditorWindow
 
         foreach (var bowl in Bowls.ToArray())
         {
-            if (bowl.SerializedData != null)
+            if (bowl != null && bowl.SerializedData != null)
                 bowl.SerializedData.Compile();
         }
         Debug.Log("Compiled!");

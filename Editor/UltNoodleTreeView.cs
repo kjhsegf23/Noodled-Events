@@ -4,6 +4,7 @@ using NoodledEvents;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using UltEvents;
 using UnityEditor;
 using UnityEditor.Experimental.GraphView;
@@ -407,6 +408,7 @@ public class UltNoodleTreeView : GraphView
         var nodes = elements.OfType<UltNoodleNodeView>().Select(nv => new NodeData()
         {
             id = nv.Node.ID,
+            name = nv.Node.Name,
             cookBookName = nv.Node.Book.GetType().FullName,
             bookTag = nv.Node.BookTag,
             position = nv.GetPosition().position,
@@ -457,6 +459,46 @@ public class UltNoodleTreeView : GraphView
         }
     }
 
+    // Nodes keep the BookTag of the version they were made in, which may not be how current defs write it.
+    private static CookBook.NodeDef FindPastedDef(CookBook book, NodeData nodeData)
+    {
+        string tag = nodeData.bookTag;
+        MethodBase method = null;
+        if (tag != null && tag.StartsWith("{"))
+        {
+            try
+            {
+                if (tag.Contains("\"_fieldName\""))
+                {
+                    var field = JsonUtility.FromJson<SerializedField>(tag).Field;
+                    if (field != null) tag = JsonUtility.ToJson(new SerializedField() { Field = field });
+                }
+                else
+                {
+                    method = JsonUtility.FromJson<SerializedMethod>(tag).Method;
+                    if (method != null) tag = new SerializedMethod(method).ToJson();
+                }
+            }
+            catch (Exception ex) { Debug.LogException(ex); } // its type is gone, a def may still match the original tag
+        }
+
+        // field getters & setters share a BookTag, so the name has to pick between them
+        CookBook.NodeDef firstMatch = null;
+        foreach (var d in UltNoodleEditor.AllNodeDefs)
+        {
+            if (d.CookBook != book || (d.BookTag != tag && d.BookTag != nodeData.bookTag)) continue;
+            if (nodeData.name == null || d.Name == nodeData.name) return d;
+            firstMatch ??= d;
+        }
+        if (firstMatch != null || method == null) return firstMatch;
+
+        // methods with chosen generics have no def of their own
+        return new CookBook.NodeDef(book, nodeData.name ?? method.DeclaringType.GetFriendlyName() + "." + method.Name,
+            inputs: () => ObjectMethodCookBook.Method2InputPins(method),
+            outputs: () => ObjectMethodCookBook.Method2OutputPins(method),
+            bookTag: tag);
+    }
+
     private void UnserializeAndPasteImpl(string operationName, string data)
     {
         var wrapper = JsonConvert.DeserializeObject<NodeWrapper>(data, _serializerSettings);
@@ -483,10 +525,10 @@ public class UltNoodleTreeView : GraphView
                 continue;
             }
 
-            var def = UltNoodleEditor.AllNodeDefs.FirstOrDefault(d => d.BookTag == nodeData.bookTag && d.CookBook == book);
+            var def = FindPastedDef(book, nodeData);
             if (def == null)
             {
-                Debug.LogWarning($"Could not find node def {nodeData.id} in book {book.name} when pasting nodes, skipping");
+                Debug.LogError($"[NoodledEvents]: Could not paste node {nodeData.name ?? nodeData.id}, no match for it in book {book.name}! Tag: {nodeData.bookTag}");
                 continue;
             }
 
@@ -777,6 +819,7 @@ public class UltNoodleTreeView : GraphView
     private class NodeData
     {
         public string id;
+        public string name;
         public string cookBookName;
         public string bookTag;
         public Vector2 position;

@@ -347,15 +347,19 @@ public class CommonsCookBook : CookBook
                 GameObject varHolder = gobjRoot.transform.Find(varName)?.gameObject;
                 varHolder ??= gobjRoot.transform.StoreComp(storagerData.holdT, varName).gameObject;
                 varStore = varHolder.GetComponent(storagerData.holdT);
+                if (varStore == null) varStore = varHolder.AddComponent(storagerData.holdT); // holder was made by an older version
             }
             else
             {
                 string varName = SceneVarName(node, setPin.Type, nameChoice);
                 varStore = node.Bowl.LastGenerated.transform.Find(varName + "/templateVar")?.gameObject.GetComponent(storagerData.holdT);
                 varStore ??= node.Bowl.LastGenerated.transform.StoreTransform(varName).StoreComp(storagerData.holdT, "templateVar");
+                // enabling the holder runs its Init, which links this event to the shared var.
+                // without it, bowls that only set the var would write to their own private copy.
+                // (scene vars only: a gobj var's parent is the user's own object)
+                int ensureCall = evt.PersistentCallsList.AddPCallInt(typeof(GameObject), "SetActive", varStore.transform.parent.gameObject, typeof(bool));
+                evt.PersistentCallsList[ensureCall].PersistentArguments[0].Bool = true;
             }
-            //int ensureCall = evt.PersistentCallsList.AddPCallInt(typeof(GameObject), "SetActive", varStore.transform.parent.gameObject, typeof(bool));
-            //evt.PersistentCallsList[ensureCall].PersistentArguments[0].Bool = true;
             var setCall = new PersistentCall(storagerData.methods.set, varStore);
             evt.PersistentCallsList.Add(setCall);
             setPin.QuickCompile(evt, setCall, 0, dataRoot);
@@ -382,6 +386,7 @@ public class CommonsCookBook : CookBook
                 GameObject varHolder = gobjRoot.transform.Find(varName)?.gameObject;
                 varHolder ??= gobjRoot.transform.StoreComp(storagerData.holdT, varName).gameObject;
                 varStore = varHolder.GetComponent(storagerData.holdT);
+                if (varStore == null) varStore = varHolder.AddComponent(storagerData.holdT); // holder was made by an older version
                 if (defaultValue != null)
                 {
                     // this is a get_or_init node, which should reset var to default value on-enable too
@@ -658,8 +663,9 @@ public class CommonsCookBook : CookBook
                     if (next.Target != null)
                         next.Target.Node.Book.CompileNode(evt, next.Target.Node, dataRoot);
 
-                    var postIf = node.FlowOutputs[2];
-                    if(postIf.Target != null)
+                    // old if nodes have no post-if pin
+                    var postIf = node.FlowOutputs.Length > 2 ? node.FlowOutputs[2] : null;
+                    if (postIf?.Target != null)
                         postIf.Target.Node.Book.CompileNode(evt, postIf.Target.Node, dataRoot);
                     return;
                 }

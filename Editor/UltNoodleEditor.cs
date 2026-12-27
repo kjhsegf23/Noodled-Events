@@ -184,7 +184,7 @@ public class UltNoodleEditor : EditorWindow
                 () => { helpMenu.menu.AppendAction("Update", (a) => TryUpdate(), (a) => DropdownMenuAction.Status.Normal); },
                 () => { helpMenu.menu.AppendAction("Up to Date", (a) => { }, (a) => DropdownMenuAction.Status.Disabled); });
          
-        if (!initted && !Application.isPlaying)
+        if ((!initted || AllBooks == null) && !Application.isPlaying)
         {
             initted = true;
             AllNodeDefs.Clear();
@@ -238,7 +238,8 @@ public class UltNoodleEditor : EditorWindow
     }
 
     public Label LoadingText;
-    public bool LoadingNodes;
+    // not serialized: unity would restore "true" after a script reload mid-load, and nodes could never load again
+    [NonSerialized] public bool LoadingNodes;
     
     private static Type[] s_tps;
     public static Type[] SearchableTypes
@@ -281,7 +282,7 @@ public class UltNoodleEditor : EditorWindow
         }
     }
 
-    private void CollectNodes()
+    internal void CollectNodes()
     {
         if (LoadingNodes) return;
         LoadingNodes = true;

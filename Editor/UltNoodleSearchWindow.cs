@@ -29,10 +29,19 @@ public class UltNoodleSearchWindow : EditorWindow
     private List<CookBook.NodeDef> FilteredNodeDefs = new();
     private Dictionary<Type, bool> BookFilters = new();
 
+    // Close() throws on a window that failed while opening, which would block every search after it
+    private static void CloseWindow(UltNoodleSearchWindow window)
+    {
+        if (window == null) return;
+        try { window.Close(); }
+        catch (NullReferenceException) { DestroyImmediate(window); }
+    }
+
     public static void ForceClose()
     {
-        _activeWindow?.Close();
+        var window = _activeWindow;
         _activeWindow = null;
+        CloseWindow(window);
 
         if (UltNoodleEditor.Editor == null || UltNoodleEditor.Editor.TreeView == null) return;
         UltNoodleEditor.Editor.TreeView.PendingEdgeOriginPort = null; // either we made a connection or cancelled, clear this
@@ -58,8 +67,13 @@ public class UltNoodleSearchWindow : EditorWindow
 
     private static UltNoodleSearchWindow InternalOpen(UltNoodleTreeView graphView, Vector2 screenPos, Type filterType, bool filterDir = true)
     {
-        _activeWindow?.Close();
         _activeWindow = null;
+        foreach (var old in Resources.FindObjectsOfTypeAll<UltNoodleSearchWindow>())
+            CloseWindow(old);
+
+        // the books load right away, the nodes keep filling in while the search is open
+        if (UltNoodleEditor.AllBooks == null && UltNoodleEditor.Editor != null)
+            UltNoodleEditor.Editor.CollectNodes();
 
         var window = CreateInstance<UltNoodleSearchWindow>();
         _activeWindow = window;
@@ -75,6 +89,13 @@ public class UltNoodleSearchWindow : EditorWindow
 
     public void CreateGUI()
     {
+        // a search left open during a script reload comes back without its nodes, off screen
+        if (_activeWindow != this)
+        {
+            EditorApplication.delayCall += () => CloseWindow(this);
+            return;
+        }
+
         VisualElement root = rootVisualElement;
 
         VisualTreeAsset visualTree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>($"{UltNoodleEditor.EditorFolder}/Styles/UltNoodleSearchWindow.uxml");
@@ -103,7 +124,13 @@ public class UltNoodleSearchWindow : EditorWindow
             if (float.NaN.Equals(w) || float.NaN.Equals(h))
             {
                 waitCounter++;
-                if (waitCounter > 10) throw new Exception("[NoodledEvents] Search Menu failed to figure out a good Position and Size!");
+                if (waitCounter > 10)
+                {
+                    // don't throw here, the scheduler would run this again every frame
+                    Debug.LogError("[NoodledEvents] Search Menu failed to figure out a good Position and Size!");
+                    EditorApplication.delayCall += () => CloseWindow(this);
+                    return;
+                }
                 root.schedule.Execute(fixPosition);
                 return;
             }
